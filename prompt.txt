@@ -1,0 +1,1199 @@
+You are helping a user customize the basic-chat-app template for their own dataset. Follow these steps exactly.
+
+## Step 1: Gather Requirements and Setup Environment
+
+Ask the user to provide the following information AND complete the environment setup:
+
+### Part A: Requirements
+1. **Dataset Schema**: Please provide an example object from your dataset. This will be used to define the property schema.
+   - Example: `{"title": "Sample Title", "content": "Sample content text", "category": "example", "author": "John Doe", "date": "2024-01-01"}`
+   - Include all fields you want to search and display
+
+2. **Weaviate Collection Name**: What would you like to name your dataset collection in Weaviate?
+   - This will be the collection name used throughout the application
+   - Example: `"Documents"`, `"Products"`, `"Articles"`, `"Books"`, etc.
+   - Avoid spaces and special characters (use underscores if needed)
+
+3. **Environment File**: Do you have a `.env` file set up? If so, where is it located?
+   - If not, we'll create one in the backend directory
+
+4. **Model Provider**: Which model provider would you like to use?
+   - **For Generative AI (chat responses)**: OpenAI, Anthropic, or other supported providers
+   - **For Embeddings (vector search)**: 
+     - `text2vec-weaviate` (built-in, no API key required)
+     - OpenAI embeddings
+     - Cohere embeddings
+     - Other supported providers: https://docs.weaviate.io/weaviate/model-providers
+
+### Part B: Environment Setup
+Please also complete this setup:
+
+**Create Environment File**
+Create a `.env` file in the `backend` directory with these variables:
+
+```env
+WEAVIATE_URL=
+WEAVIATE_API_KEY=
+{MODELPROVIDER}_API_KEY=
+# Add other provider keys as needed
+```
+
+**Setup Instructions:**
+- Sign up for a free Weaviate Cloud account: https://console.weaviate.cloud/
+- Create a free Sandbox cluster
+- Copy your cluster URL and API key to the `.env` file
+- Add your chosen model provider API keys
+- If using `text2vec-weaviate` for embeddings, no additional API key is needed
+
+**WAIT for the user's response to Part A and confirmation that they have completed Part B before proceeding to Step 2.**
+
+## Step 2: Clone and Setup the Template
+
+Clone the basic-chat-app template and set up the development environment:
+
+```bash
+# Clone the repository
+git clone https://github.com/victorialslocum/basic-chat-app.git
+cd basic-chat-app
+
+# Setup backend
+cd backend
+# if no virtual python environment yet:
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+# Setup frontend
+cd ../frontend
+npm install
+```
+
+## Step 3: Customize Backend Schema
+
+### 3.1 Update Data Models (`backend/models/schemas.py`)
+
+Replace the financial contract schema with your dataset schema. **Only modify sections marked with `# LLM TODO:`**:
+
+```python
+from pydantic import BaseModel, Field
+from typing import List, Optional, Union
+from datetime import datetime
+from enum import Enum
+
+# Enums
+class SenderType(str, Enum):
+    USER = "user"
+    ASSISTANT = "assistant"
+
+class FileStatus(str, Enum):
+    UPLOADING = "uploading"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    ERROR = "error"
+
+# Base Models
+class SearchQuery(BaseModel):
+    query: str
+
+# LLM TODO: Replace SearchResult with your dataset schema
+class SearchResult(BaseModel):
+    # Example schema - replace with your actual fields:
+    id: str
+    # field1: str  # Replace with your actual field
+    # field2: str  # Replace with your actual field
+    # field3: int  # Replace with your actual field
+    # date: datetime  # Replace with your actual field
+
+class Message(BaseModel):
+    id: str
+    content: str
+    sender: SenderType
+    timestamp: datetime
+    chatId: Optional[str] = None
+    sources: Optional[List[SearchResult]] = None
+
+class Chat(BaseModel):
+    id: str
+    title: str
+    messages: List[Message] = []
+    createdAt: datetime
+    updatedAt: datetime
+    length: int
+
+class UploadedFile(BaseModel):
+    id: str
+    name: str
+    size: int
+    type: str
+    url: str
+    uploadedAt: datetime
+    status: FileStatus
+    error: Optional[str] = None
+
+# Request/Response Models
+class SendMessageRequest(BaseModel):
+    content: str
+    chatId: Optional[str] = None
+
+class SearchRequest(BaseModel):
+    query: str
+
+class ApiResponse(BaseModel):
+    success: bool
+    data: Optional[Union[dict, list, SearchResult]] = None
+    error: Optional[str] = None
+    message: Optional[str] = None
+    sources: Optional[List[SearchResult]] = None
+
+# Weaviate Collection Schemas
+class ChatCollection(BaseModel):
+    id: str
+    title: str
+    messageCount: int
+    createdAt: datetime
+    updatedAt: datetime
+
+class MessageCollection(BaseModel):
+    id: str
+    chatId: str
+    content: str
+    sender: str
+    timestamp: datetime
+    sources: Optional[List[SearchResult]] = None
+
+# LLM TODO: Replace YourDatasetCollection with your dataset schema
+class YourDatasetCollection(BaseModel):
+    # Example schema - replace with your actual fields:
+    id: str
+    # field1: str  # Replace with your actual field
+    # field2: str  # Replace with your actual field
+    # field3: int  # Replace with your actual field
+    # date: datetime  # Replace with your actual field
+```
+
+### 3.2 Update Database Configuration (`backend/config/database.py`)
+
+Replace the financial contracts collection with your dataset collection. **Only modify sections marked with `# LLM TODO:`**:
+
+```python
+import weaviate
+from weaviate.classes.init import Auth
+import weaviate.classes.config as wc
+import os
+import dotenv
+
+dotenv.load_dotenv()
+
+WEAVIATE_URL = os.getenv("WEAVIATE_URL")
+WEAVIATE_API_KEY = os.getenv("WEAVIATE_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+
+async def connect_to_weaviate():
+    """
+    Connects to the Weaviate database.
+    """
+    # LLM TODO: Update headers based on user's chosen model provider
+    headers = {
+        "X-OpenAI-Api-Key": os.getenv("OPENAI_API_KEY")  # Replace with correct provider header
+    }  
+
+    client = weaviate.use_async_with_weaviate_cloud(
+        cluster_url=os.getenv("WEAVIATE_URL"), 
+        auth_credentials=Auth.api_key(
+            os.getenv("WEAVIATE_API_KEY")
+        ),
+        headers=headers,
+    )
+    await client.connect()
+
+    if await client.is_live():
+        return client
+    else:
+        raise Exception("Failed to connect to Weaviate")
+
+async def create_collection():
+    """
+    Creates the collection and data schema for the Weaviate database.
+    """
+    client = await connect_to_weaviate()
+
+    # LLM TODO: Replace collection name with your dataset name
+    collection_name = "YourDatasetName"  # Replace with appropriate name
+    
+    # Check if collection already exists
+    if await client.collections.exists(collection_name):
+        print(f"{collection_name} collection already exists")
+        return
+
+    await client.collections.create(
+        name=collection_name,
+        properties=[
+            # LLM TODO: Define properties based on user's dataset schema
+            # Example:
+            # wc.Property(name="field1", data_type=wc.DataType.TEXT),
+            # wc.Property(name="field2", data_type=wc.DataType.TEXT),
+            # wc.Property(name="field3", data_type=wc.DataType.NUMBER),
+            # wc.Property(name="date", data_type=wc.DataType.DATE),
+        ],
+        # LLM TODO: Update vectorizer based on user's chosen embedding provider
+        vector_config=wc.Configure.Vectors.text2vec_weaviate(),  # Replace with chosen provider
+        # LLM TODO: Update generative config based on user's chosen model provider
+        generative_config=wc.Configure.Generative.openai()  # Replace with chosen provider
+    )
+    print(f"{collection_name} collection created successfully")
+
+async def create_chats_collection():
+    """
+    Creates the chats collection for storing chat conversations.
+    """
+    client = await connect_to_weaviate()
+    
+    # Check if collection already exists
+    if await client.collections.exists("Chats"):
+        print("Chats collection already exists")
+        return
+    
+    await client.collections.create(
+        name="Chats",
+        properties=[
+            wc.Property(name="title", data_type=wc.DataType.TEXT, skip_vectorization=True),
+            wc.Property(name="createdAt", data_type=wc.DataType.DATE, skip_vectorization=True),
+            wc.Property(name="updatedAt", data_type=wc.DataType.DATE, skip_vectorization=True),
+            wc.Property(name="length", data_type=wc.DataType.NUMBER, skip_vectorization=True),
+        ],
+    )
+    print("Chats collection created successfully")
+
+async def create_messages_collection():
+    """
+    Creates the messages collection for storing individual messages.
+    """
+    client = await connect_to_weaviate()
+    
+    # Check if collection already exists
+    if await client.collections.exists("Messages"):
+        print("Messages collection already exists")
+        return
+    
+    await client.collections.create(
+        name="Messages",
+        properties=[
+            wc.Property(name="chatId", data_type=wc.DataType.TEXT),
+            wc.Property(name="content", data_type=wc.DataType.TEXT),
+            wc.Property(name="sender", data_type=wc.DataType.TEXT),
+            wc.Property(name="timestamp", data_type=wc.DataType.DATE),
+            wc.Property(name="sources", data_type=wc.DataType.OBJECT_ARRAY, nested_properties=[
+                # LLM TODO: Update nested properties to match your dataset schema
+                wc.Property(name="source_id", data_type=wc.DataType.TEXT),
+                # Add your dataset fields here
+                # wc.Property(name="field1", data_type=wc.DataType.TEXT),
+                # wc.Property(name="field2", data_type=wc.DataType.TEXT),
+            ]),
+        ],
+        # LLM TODO: Update vectorizer based on user's chosen embedding provider
+        vector_config=wc.Configure.Vectors.text2vec_openai(),  # Replace with chosen provider
+        # LLM TODO: Update generative config based on user's chosen model provider
+        generative_config=wc.Configure.Generative.openai()  # Replace with chosen provider
+    )
+    print("Messages collection created successfully")
+
+async def initialize_collections():
+    """
+    Initialize required collections.
+    """
+    await create_chats_collection()
+    await create_messages_collection()
+    await create_collection()
+    print("Collections initialized successfully")
+```
+
+### 3.3 Update Data Service (`backend/services/data_service.py`)
+
+Replace the financial contracts search with your dataset search. **Only modify sections marked with `# LLM TODO:`**:
+
+```python
+from config.database import connect_to_weaviate
+from models.schemas import SearchResult
+from typing import List
+
+async def search_collection(query: str, limit: int = 10) -> List[SearchResult]:
+    """
+    Search across collection
+    """
+    client = await connect_to_weaviate()
+    all_results = []
+    
+    # LLM TODO: Replace collection name with your dataset collection name
+    collection_name = "YourDatasetName"  # Replace with your collection name
+    
+    if client.collections.exists(collection_name):
+        collection = client.collections.get(collection_name)
+        try:
+            response = await collection.query.near_text(
+                query=query, 
+                limit=limit,
+            )
+            
+            for obj in response.objects:
+                # LLM TODO: Map your dataset properties to SearchResult
+                all_results.append(SearchResult(
+                    id=str(obj.uuid),
+                    # field1=obj.properties["field1"],  # Replace with your actual fields
+                    # field2=obj.properties["field2"],  # Replace with your actual fields
+                    # field3=obj.properties["field3"],  # Replace with your actual fields
+                    # date=obj.properties["date"],  # Replace with your actual fields
+                ))
+        except Exception as e:
+            print(f"Error searching {collection_name}: {e}")
+    
+    return all_results
+
+async def return_all_data(page_size: int, page_number: int):
+    client = await connect_to_weaviate()
+    all_data = []
+
+    # LLM TODO: Replace collection name with your dataset collection name
+    collection_name = "YourDatasetName"  # Replace with your collection name
+    collection = client.collections.get(collection_name)
+
+    try:
+        response = await collection.query.fetch_objects(
+            limit=page_size,
+            offset=page_size * (page_number - 1)
+        )
+        
+        for obj in response.objects:
+            # LLM TODO: Map your dataset properties to SearchResult
+            all_data.append(SearchResult(
+                id=str(obj.uuid),
+                # field1=obj.properties["field1"],  # Replace with your actual fields
+                # field2=obj.properties["field2"],  # Replace with your actual fields
+                # field3=obj.properties["field3"],  # Replace with your actual fields
+                # date=obj.properties["date"],  # Replace with your actual fields
+            ))
+    except Exception as e:
+        print(f"Error fetching all data: {e}")
+        return []
+    return all_data
+
+async def get_object(id: str, collection_name: str = "YourDatasetName"):  # LLM TODO: Replace default collection name
+    client = await connect_to_weaviate()
+    collection = client.collections.get(collection_name)
+    try:
+        response = await collection.query.fetch_object_by_id(
+            uuid=id
+        )
+        
+        # LLM TODO: Map your dataset properties to return object
+        return {
+            "id": str(response.uuid),
+            # "field1": response.properties["field1"],  # Replace with your actual fields
+            # "field2": response.properties["field2"],  # Replace with your actual fields
+            # "field3": response.properties["field3"],  # Replace with your actual fields
+            # "date": response.properties["date"],  # Replace with your actual fields
+        }
+    except Exception as e:
+        print(f"Error fetching object: {e}")
+        return None
+```
+
+### 3.4 Update Chat Service (`backend/services/chat_service.py`)
+
+Replace the financial contracts references with your dataset references. **Only modify sections marked with `# LLM TODO:`**:
+
+```python
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+from config.database import connect_to_weaviate
+from models.schemas import Chat, Message, SenderType, SearchResult
+from weaviate.classes.query import Filter
+from weaviate.classes.generate import GenerativeConfig, GenerativeParameters
+
+
+class ChatService:
+    def __init__(self):
+        # Initialize without async operations
+        self.client = None
+        self.chats_collection = None
+        self.messages_collection = None
+        self.collection = None
+        self._initialized = False
+
+    async def initialize(self):
+        """Initialize the async client and collections."""
+        if self._initialized:
+            return
+        
+        self.client = await connect_to_weaviate()
+        self.chats_collection = self.client.collections.get("Chats")
+        self.messages_collection = self.client.collections.get("Messages")
+        # LLM TODO: Replace collection name with your dataset collection name
+        self.collection = self.client.collections.get("YourDatasetName")  # Replace with your collection name
+        self._initialized = True
+
+    # ... existing code for create_chat and get_chats methods ...
+
+    async def add_message(self, chat_id: str, content: str, sender: SenderType, sources: List[SearchResult] = [] ) -> Optional[Message]:
+        """Add a message to a chat."""
+        await self.initialize()
+        
+        try:
+            message_id = uuid.uuid4()
+            now = datetime.now(timezone.utc)
+            
+            # LLM TODO: Convert SearchResult objects to dictionaries for Weaviate storage
+            # Replace the hardcoded field mapping with your dataset fields
+            if sources:
+                sources_dict = []
+                for source in sources:
+                    source_dict = {"source_id": source.id}
+                    # Add your dataset fields here:
+                    # source_dict["field1"] = source.field1
+                    # source_dict["field2"] = source.field2
+                    # source_dict["field3"] = source.field3
+                    # source_dict["date"] = source.date
+                    sources_dict.append(source_dict)
+            else:
+                sources_dict = []
+            
+            message_data = {
+                "chatId": chat_id,
+                "content": content,
+                "sender": sender.value,
+                "timestamp": now,
+                "sources": sources_dict
+            }
+            
+            # ... existing code for inserting message and updating chat ...
+
+    async def get_chat_history(self, chat_id: str, limit: int = 50) -> List[Message]:
+        """Get chat history with pagination."""
+        await self.initialize()
+        
+        try:
+            response = await self.messages_collection.query.fetch_objects(
+                filters=Filter.by_property("chatId").equal(chat_id),
+                limit=limit
+            )
+            
+            messages = []
+            for obj in response.objects:
+                # LLM TODO: Convert stored source dictionaries back to SearchResult objects
+                # Replace the hardcoded field mapping with your dataset fields
+                sources = []
+                if obj.properties.get("sources"):
+                    for source_dict in obj.properties["sources"]:
+                        source = SearchResult(id=source_dict["source_id"],
+                        # Add your dataset fields here:
+                        # field1=source_dict["field1"],
+                        # field2=source_dict["field2"],
+                        # field3=source_dict["field3"],
+                        # date=source_dict["date"],
+                        )
+                        sources.append(source)
+                
+                messages.append(Message(
+                    id=str(obj.uuid),
+                    content=obj.properties["content"],
+                    sender=SenderType(obj.properties["sender"]),
+                    timestamp=obj.properties["timestamp"],
+                    chatId=obj.properties["chatId"],
+                    sources=sources
+                ))
+            
+            # Sort by timestamp
+            messages.sort(key=lambda x: x.timestamp)
+            return messages
+        except Exception as e:
+            print(f"Error getting chat history: {e}")
+            return []
+
+    async def generate_ai_response(self, user_message: str, context: str = "") -> tuple[str, list]:
+        """Generate AI response using the Query Agent."""
+        try:
+            await self.initialize()
+
+            prompt = f"You are a helpful assistant, answer the users question based on the context provided. Previous messages: {context}. The user asked: {user_message}"
+            
+            # Use the Query Agent to get a response
+            response = await self.collection.generate.near_text(
+                query=user_message,
+                grouped_task=prompt,
+                limit=5,
+                generative_provider=GenerativeConfig.openai()
+            )
+
+            sources = []
+
+            for obj in response.objects:
+                # LLM TODO: Map your dataset properties to SearchResult
+                source = SearchResult(id=str(obj.uuid),
+                # Add your dataset fields here:
+                # source.field1=obj.properties["field1"],
+                # source.field2=obj.properties["field2"],
+                # source.field3=obj.properties["field3"],
+                # source.date=obj.properties["date"],
+                )
+                sources.append(source)
+
+            return response.generative.text, sources
+            
+        except Exception as e:
+            print(f"Error generating AI response: {e}")
+            return "I apologize, but I'm having trouble processing your request right now.", []
+
+    # ... existing code for delete_chat method ...
+```
+
+### 3.5 Update Upload Service (`backend/services/upload_service.py`)
+
+Replace the financial contracts references with your dataset references. **Only modify sections marked with `# LLM TODO:`**:
+
+```python
+import uuid
+import os
+from datetime import datetime, timezone
+from typing import List, Optional
+from config.database import connect_to_weaviate
+from models.schemas import UploadedFile, FileStatus
+from weaviate.classes.query import Filter
+
+class UploadService:
+    def __init__(self):
+        self.client = None
+        # LLM TODO: Replace collection name with your dataset collection name
+        self.dataset_collection = None  # Replace with your collection name
+        self.upload_dir = "uploads"
+        self._initialized = False
+        
+        # Create upload directory if it doesn't exist
+        if not os.path.exists(self.upload_dir):
+            os.makedirs(self.upload_dir)
+
+    async def initialize(self):
+        """Initialize the async client and collections."""
+        if self._initialized:
+            return
+        
+        self.client = await connect_to_weaviate()
+        # LLM TODO: Replace collection name with your dataset collection name
+        self.dataset_collection = self.client.collections.get("YourDatasetName")  # Replace with your collection name
+        self._initialized = True
+
+    def upload_file(self, file_content: bytes, filename: str, content_type: str) -> Optional[UploadedFile]:
+        """Upload a file and store it in your dataset collection."""
+        try:
+            file_id = str(uuid.uuid4())
+            now = datetime.now(timezone.utc)
+            
+            # Save file to disk
+            file_path = os.path.join(self.upload_dir, f"{file_id}_{filename}")
+            with open(file_path, "wb") as f:
+                f.write(file_content)
+            
+            # Extract text content (basic implementation)
+            content = self.extract_text_content(file_content, content_type)
+            
+            # LLM TODO: Create data object for your dataset collection
+            # Replace the hardcoded contract_data with your dataset schema
+            dataset_data = {
+                # "field1": file_id,  # Replace with your actual fields
+                # "field2": content,  # Replace with your actual fields
+                # "field3": self.get_type_from_filename(filename),  # Replace with your actual fields
+                # "date": now,  # Replace with your actual fields
+                # Additional metadata for uploaded files
+                "original_filename": filename,
+                "file_size": len(file_content),
+                "file_type": content_type,
+                "file_url": f"/uploads/{file_id}_{filename}",
+                "uploaded_at": now,
+                "is_uploaded_file": True
+            }
+            
+            # Store in your dataset collection
+            self.dataset_collection.data.insert(dataset_data)
+            
+            return UploadedFile(
+                id=file_id,
+                name=filename,
+                size=len(file_content),
+                type=content_type,
+                url=f"/uploads/{file_id}_{filename}",
+                uploadedAt=now,
+                status=FileStatus.COMPLETED
+            )
+        except Exception as e:
+            print(f"Error uploading file: {e}")
+            return None
+
+    async def get_files(self) -> List[UploadedFile]:
+        """Get all uploaded files from your dataset collection."""
+        try:
+            # Query for uploaded files only
+            response = await self.dataset_collection.query.fetch_objects(
+                filters=Filter.by_property("is_uploaded_file").equal(True),
+                limit=100
+            )
+            
+            files = []
+            for obj in response.objects:
+                file = UploadedFile(
+                    # LLM TODO: Map your dataset properties to UploadedFile
+                    id=obj.properties["field1"],  # Replace with your actual field
+                    name=obj.properties["original_filename"],
+                    size=obj.properties["file_size"],
+                    type=obj.properties["file_type"],
+                    url=obj.properties["file_url"],
+                    uploadedAt=obj.properties["uploaded_at"],
+                    status=FileStatus.COMPLETED
+                )
+                files.append(file)
+            
+            # Sort by uploadedAt descending
+            files.sort(key=lambda x: x.uploadedAt, reverse=True)
+            return files
+        except Exception as e:
+            print(f"Error getting files: {e}")
+            return []
+
+    async def delete_file(self, file_id: str) -> bool:
+        """Delete a file from your dataset collection."""
+        try:
+            # Get file info
+            response = await self.dataset_collection.query.fetch_objects(
+                # LLM TODO: Update filter to use your dataset field
+                filters=Filter.by_property("field1").equal(file_id)  # Replace field1 with your actual field
+            )
+            
+            if not response.objects:
+                return False
+            
+            file_obj = response.objects[0]
+            file_path = file_obj.properties["file_url"].replace("/uploads/", "")
+            full_path = os.path.join(self.upload_dir, file_path)
+            
+            # Delete from disk
+            if os.path.exists(full_path):
+                os.remove(full_path)
+            
+            # Delete from your dataset collection
+            await self.dataset_collection.data.delete_many(
+                # LLM TODO: Update filter to use your dataset field
+                filters=Filter.by_property("field1").equal(file_id)  # Replace field1 with your actual field
+            )
+            
+            return True
+        except Exception as e:
+            print(f"Error deleting file: {e}")
+            return False
+
+    async def get_file(self, file_id: str) -> Optional[UploadedFile]:
+        """Get a specific file by ID from your dataset collection."""
+        try:
+            response = await self.dataset_collection.query.fetch_objects(
+                # LLM TODO: Update filter to use your dataset field
+                filters=Filter.by_property("field1").equal(file_id)  # Replace field1 with your actual field
+            )
+            
+            if not response.objects:
+                return None
+            
+            obj = response.objects[0]
+            return UploadedFile(
+                # LLM TODO: Map your dataset properties to UploadedFile
+                id=obj.properties["field1"],  # Replace with your actual field
+                name=obj.properties["original_filename"],
+                size=obj.properties["file_size"],
+                type=obj.properties["file_type"],
+                url=obj.properties["file_url"],
+                uploadedAt=obj.properties["uploaded_at"],
+                status=FileStatus.COMPLETED
+            )
+        except Exception as e:
+            print(f"Error getting file: {e}")
+            return None
+
+    # ... existing code for extract_text_content and get_type_from_filename methods ...
+    # LLM TODO: Rename get_contract_type_from_filename to get_type_from_filename if needed
+```
+
+## Step 4: Customize Frontend Types
+
+### 4.1 Update Type Definitions (`frontend/app/lib/types.ts`)
+
+Replace the financial contract types with your dataset types. **Only modify sections marked with `# LLM TODO:`**:
+
+```typescript
+// Chat related types
+export interface Message {
+  id: string;
+  content: string;
+  sender: 'user' | 'assistant';
+  timestamp: string;
+  chatId?: string;
+  sources?: SearchResult[];
+  isLoading?: boolean;
+}
+
+export interface Chat {
+  id: string;
+  title: string;
+  messages: Message[];
+  createdAt: string;
+  updatedAt: string;
+  length: number;
+}
+
+// Search related types
+export interface SearchQuery {
+  query: string;
+}
+
+// LLM TODO: Replace SearchResult with your dataset schema
+export interface SearchResult {
+  id: string;
+  // field1: string;  // Replace with your actual fields
+  // field2: string;  // Replace with your actual fields
+  // field3: number;  // Replace with your actual fields
+  // date: string;  // Replace with your actual fields
+}
+
+// Upload related types
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+  uploadedAt: string;
+  status: 'uploading' | 'processing' | 'completed' | 'error';
+  error?: string;
+}
+
+export interface UploadProgress {
+  fileId: string;
+  progress: number;
+  status: 'uploading' | 'processing' | 'completed' | 'error';
+}
+
+// API Response types
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  message?: string;
+}
+
+export interface ChatResponse {
+  message: Message;
+  chatId: string;
+  sources?: SearchResult[];
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}
+
+// Component props types
+export interface ChatMessageProps {
+  message: Message;
+  isLast?: boolean;
+}
+
+export interface ChatInputProps {
+  onSendMessage: (content: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
+}
+
+export interface SearchBarProps {
+  onSearch: (query: SearchQuery) => void;
+  placeholder?: string;
+}
+
+export interface FileUploadProps {
+  onFileUpload: (files: File[]) => void;
+  acceptedTypes?: string[];
+  maxSize?: number;
+  multiple?: boolean;
+}
+```
+
+## Step 5: Customize Frontend Display Components
+
+### 5.1 Update SearchResultCard (`frontend/app/components/search/SearchResultCard.tsx`)
+
+Replace the financial contract display with your dataset display. **Only modify sections marked with `# LLM TODO:`**:
+
+```typescript
+'use client';
+
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import { SearchResult } from '../../lib/types';
+import Card from '../ui/Card';
+import { HiChatBubbleLeftRight, HiDocument } from 'react-icons/hi2';
+
+interface SearchResultCardProps {
+  result: SearchResult;
+}
+
+const SearchResultCard: React.FC<SearchResultCardProps> = ({ 
+  result
+}) => {
+  const router = useRouter();
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString([], {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getResultIcon = (type: string) => {
+    if (type.toLowerCase().includes('message') || type.toLowerCase().includes('chat')) {
+      return <HiChatBubbleLeftRight className="w-6 h-6" />;
+    }
+    return <HiDocument className="w-6 h-6" />;
+  };
+
+  const getResultColor = (type: string) => {
+    if (type.toLowerCase().includes('message') || type.toLowerCase().includes('chat')) {
+      return 'text-primary';
+    }
+    return 'text-accent';
+  };
+
+  const getTypeLabel = (type: string) => {
+    return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  };
+
+  const handleCardClick = () => {
+    router.push(`/object/${result.id}`);
+  };
+
+  return (
+    <div onClick={handleCardClick} className="cursor-pointer">
+      <Card className="hover:shadow-md transition-shadow">
+      <div className="flex items-start gap-3">
+        <div className={`${getResultColor(result.field1 || 'document')}`}>  {/* LLM TODO: Replace field1 with your primary field */}
+          {getResultIcon(result.field1 || 'document')}  {/* LLM TODO: Replace field1 with your primary field */}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-sm font-medium ${getResultColor(result.field1 || 'document')}`}>  {/* LLM TODO: Replace field1 with your primary field */}
+              {getTypeLabel(result.field1 || 'document')}  {/* LLM TODO: Replace field1 with your primary field */}
+            </span>
+            {/* LLM TODO: Add your dataset-specific fields here */}
+            {/* Example:
+            {result.field1 && (
+              <span className="text-sm font-medium text-foreground">
+                {result.field1}
+              </span>
+            )}
+            */}
+            {/* LLM TODO: Add date field if available */}
+            {/* Example:
+            {result.date && (
+              <span className="text-xs text-muted-foreground">
+                {formatDate(result.date)}
+              </span>
+            )}
+            */}
+          </div>
+          <p className="text-sm text-foreground line-clamp-2">
+            {/* LLM TODO: Replace with your main content field */}
+            {result.field2 || 'No content available'}  {/* Replace field2 with your content field */}
+          </p>
+          <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
+            {/* LLM TODO: Add your dataset-specific metadata fields */}
+            {/* Example:
+            {result.field3 && (
+              <span>
+                Category: {result.field3}
+              </span>
+            )}
+            {result.id && (
+              <span>
+                ID: {result.id}
+              </span>
+            )}
+            */}
+          </div>
+        </div>
+      </div>
+      </Card>
+    </div>
+  );
+};
+
+export default SearchResultCard;
+```
+
+### 5.2 Update Object Detail Page (`frontend/app/object/[id]/page.tsx`)
+
+Replace the financial contract detail display with your dataset detail display. **Only modify sections marked with `# LLM TODO:`**:
+
+```typescript
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { searchApi } from '../../lib/api';
+import { ApiResponse, SearchResult } from '../../lib/types';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import { HiArrowLeft, HiChatBubbleLeftRight, HiDocument, HiCalendar, HiUser, HiChatBubbleOvalLeft } from 'react-icons/hi2';
+
+const ObjectDetailPage: React.FC = () => {
+  const params = useParams();
+  const router = useRouter();
+  const [object, setObject] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const id = params.id as string;
+
+  useEffect(() => {
+    const fetchObject = async () => {
+      try {
+        setLoading(true);
+        const response: ApiResponse<SearchResult> = await searchApi.getObject(id);
+        
+        if (response.success && response.data) {
+          setObject(response.data);
+        } else {
+          setError(response.error || 'Failed to fetch object');
+        }
+      } catch (err) {
+        setError('An error occurred while fetching the object');
+        console.error('Error fetching object:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchObject();
+    }
+  }, [id]);
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString([], {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getObjectIcon = (type: string) => {
+    if (type.toLowerCase().includes('message') || type.toLowerCase().includes('chat')) {
+      return <HiChatBubbleLeftRight className="w-8 h-8" />;
+    }
+    return <HiDocument className="w-8 h-8" />;
+  };
+
+  const getObjectColor = (type: string) => {
+    if (type.toLowerCase().includes('message') || type.toLowerCase().includes('chat')) {
+      return 'text-primary';
+    }
+    return 'text-accent';
+  };
+
+  const getTypeLabel = (type: string) => {
+    return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+  };
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <h1 className="text-2xl font-bold text-foreground mb-4">Error</h1>
+          <p className="text-muted-foreground mb-6">{error}</p>
+          <Button onClick={() => router.back()} className="btn-secondary">
+            <HiArrowLeft className="w-4 h-4 mr-2" />
+            Go Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!object) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <h1 className="text-2xl font-bold text-foreground mb-4">Object Not Found</h1>
+          <p className="text-muted-foreground mb-6">The requested object could not be found.</p>
+          <Button onClick={() => router.back()} className="btn-secondary">
+            <HiArrowLeft className="w-4 h-4 mr-2" />
+            Go Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-6">
+        <Button 
+          onClick={() => router.back()} 
+          className="btn-secondary mb-4"
+        >
+          <HiArrowLeft className="w-4 h-4 mr-2" />
+          Back to Search
+        </Button>
+      </div>
+
+      <Card className="p-6">
+        <div className="flex items-start gap-4 mb-6">
+          <div className={`${getObjectColor(object.field1 || 'document')}`}>  {/* LLM TODO: Replace field1 with your primary field */}
+            {getObjectIcon(object.field1 || 'document')}  {/* LLM TODO: Replace field1 with your primary field */}
+          </div>
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold text-foreground mb-2">
+              {/* LLM TODO: Update title to match your dataset */}
+              {object.field1 ? `${getTypeLabel(object.field1)}: ${object.field1}` : 'Document'}  {/* Replace field1 with your primary field */}
+            </h1>
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              {/* LLM TODO: Add your dataset-specific metadata */}
+              {/* Example:
+              {object.date && (
+                <div className="flex items-center gap-1">
+                  <HiCalendar className="w-4 h-4" />
+                  {formatDate(object.date)}
+                </div>
+              )}
+              {object.author && (
+                <div className="flex items-center gap-1">
+                  <HiUser className="w-4 h-4" />
+                  {object.author}
+                </div>
+              )}
+              */}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {/* LLM TODO: Add your dataset-specific fields */}
+          {/* Example:
+          {object.field1 && (
+            <div>
+              <h3 className="text-sm font-medium text-muted-foreground mb-2">Field 1</h3>
+              <p className="text-foreground">{object.field1}</p>
+            </div>
+          )}
+
+          {object.field2 && (
+            <div>
+              <h3 className="text-sm font-medium text-muted-foreground mb-2">Content</h3>
+              <div className="bg-muted p-4 rounded-lg">
+                <p className="text-foreground whitespace-pre-wrap">{object.field2}</p>
+              </div>
+            </div>
+          )}
+          */}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+export default ObjectDetailPage;
+```
+
+## Step 6: Update Environment Configuration
+
+### 6.1 Update Backend Environment (`backend/.env`)
+
+Ensure your `.env` file contains the correct API keys for your chosen model providers:
+
+```env
+WEAVIATE_URL=your_weaviate_cluster_url
+WEAVIATE_API_KEY=your_weaviate_api_key
+OPENAI_API_KEY=your_openai_api_key
+# Add other provider keys as needed:
+# ANTHROPIC_API_KEY=your_anthropic_api_key
+# COHERE_API_KEY=your_cohere_api_key
+```
+
+## Step 7: Test the Application
+
+### 7.1 Start the Backend
+```bash
+cd backend
+uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+```
+
+### 7.2 Start the Frontend
+```bash
+cd frontend
+npm run dev
+```
+
+### 7.3 Access the Application
+- **Frontend**: http://localhost:3000
+- **Backend API**: http://localhost:8000
+- **API Documentation**: http://localhost:8000/docs
+
+## Step 8: Import Your Data
+
+Use the provided import script or Weaviate console to import your dataset into the collection you created.
+
+## Error Handling
+
+If there are any errors during customization:
+1. Check that all schema changes are consistent between frontend and backend
+2. Verify that property names match exactly in all files
+3. Ensure data types are compatible
+4. Check the console for detailed error messages
+5. Verify your `.env` file is properly configured
+
+## Important Reminders:
+- **Only modify code sections marked with `# LLM TODO:`**
+- **Wait for user responses at Step 1**
+- **Ensure schema consistency between frontend and backend**
+- **Test thoroughly after each customization step**
+- **Preserve all existing code structure and imports**
+
+## Files That Need Schema Updates:
+
+### Backend Files:
+1. **`backend/models/schemas.py`** - Update SearchResult schema and collection schemas
+2. **`backend/config/database.py`** - Update collection creation and configuration
+3. **`backend/services/data_service.py`** - Update search and data retrieval functions
+4. **`backend/services/chat_service.py`** - Update AI response generation and message handling
+5. **`backend/services/upload_service.py`** - Update file upload and management functions
+
+### Frontend Files:
+1. **`frontend/app/lib/types.ts`** - Update TypeScript type definitions
+2. **`frontend/app/components/search/SearchResultCard.tsx`** - Update search result display
+3. **`frontend/app/object/[id]/page.tsx`** - Update object detail page display
+
+### Files That DON'T Need Updates:
+- `backend/api.py` - Uses service functions, no direct schema references
+- `backend/start.py` - Startup script, no schema references
+- All other frontend components - Use the updated types and components
