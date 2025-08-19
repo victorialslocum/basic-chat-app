@@ -1,0 +1,168 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Base colors */
+  --background: #ffffff;
+  --foreground: #171717;
+  
+  /* Primary color palette */
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --primary-hover: #2563eb;
+  
+  /* Secondary color palette */
+  --secondary: #64748b;
+  --secondary-foreground: #ffffff;
+  --secondary-hover: #475569;
+  
+  /* Accent colors */
+  --accent: #8b5cf6;
+  --accent-foreground: #ffffff;
+  --accent-hover: #7c3aed;
+  
+  /* Neutral colors */
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --card: #ffffff;
+  
+  /* Status colors */
+  --success: #10b981;
+  --success-foreground: #ffffff;
+  --warning: #f59e0b;
+  --warning-foreground: #ffffff;
+  --error: #ef4444;
+  --error-foreground: #ffffff;
+  
+  /* Chat specific colors */
+  --chat-bg: #f8fafc;
+  --message-user: #3b82f6;
+  --message-assistant: #f1f5f9;
+  --message-text: #1e293b;
+  
+  /* Shadow colors */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Base colors */
+    --background: #0a0a0a;
+    --foreground: #ededed;
+    
+    /* Primary color palette */
+    --primary: #60a5fa;
+    --primary-foreground: #0f172a;
+    --primary-hover: #3b82f6;
+    
+    /* Secondary color palette */
+    --secondary: #94a3b8;
+    --secondary-foreground: #0f172a;
+    --secondary-hover: #64748b;
+    
+    /* Accent colors */
+    --accent: #a78bfa;
+    --accent-foreground: #0f172a;
+    --accent-hover: #8b5cf6;
+    
+    /* Neutral colors */
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+    --border: #334155;
+    --card: #1e293b;
+    
+    /* Status colors */
+    --success: #34d399;
+    --success-foreground: #0f172a;
+    --warning: #fbbf24;
+    --warning-foreground: #0f172a;
+    --error: #f87171;
+    --error-foreground: #0f172a;
+    
+    /* Chat specific colors */
+    --chat-bg: #0f172a;
+    --message-user: #60a5fa;
+    --message-assistant: #1e293b;
+    --message-text: #f1f5f9;
+    
+    /* Shadow colors */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* Base styles */
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Reusable component classes */
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-primary-foreground hover:bg-primary-hover transition-colors duration-200;
+  }
+
+  .btn-secondary {
+    @apply bg-secondary text-secondary-foreground hover:bg-secondary-hover transition-colors duration-200;
+  }
+
+  .btn-accent {
+    @apply bg-accent text-accent-foreground hover:bg-accent-hover transition-colors duration-200;
+  }
+
+  .card-base {
+    @apply bg-card border border-border rounded-lg shadow-md;
+  }
+
+  .input-base {
+    @apply bg-card border border-border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent;
+  }
+
+  .message-bubble {
+    @apply rounded-lg px-4 py-2 max-w-xs md:max-w-md lg:max-w-lg;
+  }
+
+  .message-user {
+    @apply bg-message-user text-white ml-auto;
+  }
+
+  .message-assistant {
+    @apply bg-message-assistant text-message-text;
+  }
+}
+
+/* Loading animations */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--muted);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary);
+}
